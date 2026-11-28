@@ -22,12 +22,29 @@ CONFIG = {
 }
 
 
-def run(payload, parameter, db):
-    validate(payload)
+def _export(payload, parameter, db):
+    """Export the selected work orders from the source volume and return its segments."""
     source = create_tables(db, "source")
     write_source(db, source, payload)
     selected = payload["requested"][:parameter]
-    segments = damage_segment(export_selection(db, source, selected), payload.get("simulate_damage"))
+    return selected, export_selection(db, source, selected)
+
+
+def archive_size(payload, parameter, db):
+    """Actual archive bytes of the selected work orders, used for capacity admission.
+
+    This performs the same COPY export that :func:`run` will apply, so scheduling is
+    based on real bytes rather than an estimate or a work-order count.
+    """
+    validate(payload)
+    _, segments = _export(payload, parameter, db)
+    return sum(len(segment.data) for segment in segments)
+
+
+def run(payload, parameter, db):
+    validate(payload)
+    selected, exported = _export(payload, parameter, db)
+    segments = damage_segment(exported, payload.get("simulate_damage"))
     bad_segments = sum(not segment.verified() for segment in segments)
     target = None
     if not bad_segments:

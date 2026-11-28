@@ -11,6 +11,19 @@ export function cell(value) {
   return String(value);
 }
 
+const BYTE_UNITS = ["B", "KB", "MB"];
+
+export function bytes(count) {
+  if (count === null || count === undefined) return "—";
+  let value = Number(count);
+  let unit = 0;
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${unit === 0 ? value : value.toFixed(1)} ${BYTE_UNITS[unit]}`;
+}
+
 export async function download(response, filename) {
   const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement("a");

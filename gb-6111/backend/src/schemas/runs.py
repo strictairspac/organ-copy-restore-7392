@@ -18,3 +18,8 @@ class RunEntry(BaseModel):
     result: dict | None
     failure: str | None
     digest: str | None
+    archive_bytes: int | None
+    wait_reason: str | None
+    bypasses: int = 0
+    attempts: int = 0
+    started_at: int | None = None

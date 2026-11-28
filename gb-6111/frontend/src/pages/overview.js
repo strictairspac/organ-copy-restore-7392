@@ -4,16 +4,24 @@ import { status } from "../components/common/status.js";
 import { table } from "../components/common/table.js";
 import { Actions } from "../constants/states.js";
 import { el } from "../utils/dom.js";
-import { time } from "../utils/format.js";
+import { bytes, time } from "../utils/format.js";
 
 export async function overview(config) {
-  const [cases, runs, audit] = await Promise.all([api.cases(), api.runs(), api.audit()]);
+  const [cases, runs, audit, repository] = await Promise.all([api.cases(), api.runs(), api.audit(), api.repository()]);
   const latest = runs[0];
+  const ratio = repository.capacity ? Math.min(repository.occupied / repository.capacity, 1) : 0;
   return el("div", {class: "page overview"},
     pageHeading(config.modules[0], config.team, el("a", {class: "button", href: "#cases"}, config.modules[1])),
     el("div", {class: "feature"},
       el("div", {}, el("h2", {}, config.title), el("p", {}, config.description)),
       el("aside", {}, el("h3", {}, config.direction), el("p", {}, config.mechanism))),
+    section("库房占用",
+      el("div", {class: "repository"},
+        el("span", {}, "并发复原占用"),
+        el("strong", {}, `${bytes(repository.occupied)} / ${bytes(repository.capacity)}`),
+        el("span", {class: "meter", role: "img", "aria-label": `已占用 ${Math.round(ratio * 100)}%`},
+          el("span", {style: `width:${(ratio * 100).toFixed(1)}%`})),
+        el("span", {class: "empty"}, `可用 ${bytes(repository.free)}`))),
     el("div", {class: "split"},
       section(`现有${config.unit}`,
         cases.length ? table(["编号", "名称", "登记人"], cases.slice(0, 4).map(item => [item.code, item.title, item.created_by]), "近期资料") : empty("进入资料页登记第一条资料。")),

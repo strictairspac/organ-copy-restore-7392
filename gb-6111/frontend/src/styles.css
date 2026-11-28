@@ -115,3 +115,10 @@ td a[aria-current=true] { font-weight: 750; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.state-running { color: var(--accent); }
+.state-queued { color: var(--muted); }
+.repository { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: baseline; }
+.repository strong { font: 700 1.25rem/1.2 var(--title-font); color: var(--accent); }
+.repository .meter { flex: 1 1 12rem; height: .5rem; background: var(--tint); border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
+.repository .meter span { display: block; height: 100%; background: var(--accent); }
+.bytes { font-variant-numeric: tabular-nums; }

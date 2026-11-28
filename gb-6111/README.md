@@ -17,6 +17,18 @@ PostgreSQL 原生 COPY、外键依赖闭包和逐段 SHA-256 字节核验。
 
 先按请求顺序取上限内的工单，把父琴体与其所有子测记一并选中。PostgreSQL COPY 以主键 C 排序流出 UTF-8 CSV，每段计算 SHA-256。全部段校验通过后才按外键顺序还原。校验报告重新导出目标表并对照原始段摘要。
 
+## 库房容量与排队
+
+巡修组的大小维护卷常挤在一起，同一库房不能同时铺开所有复原。批次提交时先按所选维修单实际导出的归档字节测量占用，再进入持久队列；worker 按容量放行，而不是按工单张数。
+
+- 同库并发复原的归档字节总占用不得超过库房容量，单卷归档字节超过容量时直接拒绝（`422`）。
+- 队列按提交顺序评估。前面的卷暂时放不下时，后面能放下的卷可以先做；但同一卷最多被越过的次数为 `MAX_BYPASS`（默认 2），用尽后它先于后续卷启动，避免饿死。
+- 复原中断（worker 崩溃、连接断开）后，运行租约会到期，容量立即释放，批次重新排队；重试只重新占用一份容量，不会重复占位。超过 `MAX_ATTEMPTS` 的中断批次判定失败。
+- 批次结果和队列记录都保留占用字节（`archive_bytes`）、等待原因（`wait_reason`）与越过次数、尝试次数；状态接口 `/repository` 报告当前占用与可用字节。
+
+容量与排队参数通过 `REPOSITORY_CAPACITY_BYTES`、`MAX_BYPASS`、`WORKER_CONCURRENCY`、`LEASE_SECONDS`、`MAX_ATTEMPTS` 配置。`.env.example` 的默认容量 320 字节正好对应两张演示单（220 + 108），可在界面上直接看到排队与放行。
+
+
 范围为应用演练中的逻辑数据卷。以数据库隔离临时表核验，数据库事务结束后自动清除，不提供整库 DDL、角色、物理 WAL 或生产恢复编排。
 
 ## 启动
@@ -50,9 +62,9 @@ docker compose up -d --build --wait
 | 前端 | 原生 HTML、CSS、JavaScript ES Modules、Nginx |
 | 后端 | Python 3.11、FastAPI、SQLAlchemy、JWT |
 | 数据库 | PostgreSQL 16 |
-| 后台执行 | Redis 通知、数据库持久任务队列和行锁、Python worker |
+| 后台执行 | Redis 通知、数据库持久任务队列和行锁、Python worker、按归档字节的容量准入 |
 
-从 `backend/src/domain/scenario.py` 修改业务入口和演示口径，运行 `docker compose up -d --build --wait` 查看变更。数据库表结构在 `backend/src/models` 和 `backend/migrations`，输入模型在 `backend/src/schemas`。业务页和请求接口在 `frontend/src/pages`、`frontend/src/api`。资料、执行、复核三个工作流实体各有独立表和 API；场景输入及结果保留在所属资料和批次中。
+从 `backend/src/domain/scenario.py` 修改业务入口和演示口径，运行 `docker compose up -d --build --wait` 查看变更。容量排队与放行在 `backend/src/services/queue.py`，执行与租约在 `backend/src/services/execution.py`。数据库表结构在 `backend/src/models` 和 `backend/migrations`，输入模型在 `backend/src/schemas`。业务页和请求接口在 `frontend/src/pages`、`frontend/src/api`。资料、执行、复核三个工作流实体各有独立表和 API；场景输入及结果保留在所属资料和批次中。
 
 角色枚举在 `backend/src/constants/roles.py`、`frontend/src/constants/roles.js`，用于服务端访问控制、账号初始化、前端导航与签署。批次状态在 `backend/src/constants/job_state.py`、`frontend/src/constants/states.js`，用于队列、状态 API、状态标记与轮询。登记、提交、完成和签署事件写入审计表。
 

@@ -1,6 +1,7 @@
 /**
  * @typedef {{id:number, code:string, title:string, description:string, payload:Object, created_by:string}} Case
- * @typedef {{id:number, case_id:number, case_title:string, status:string, parameter:number, result:Object|null}} Run
+ * @typedef {{id:number, case_id:number, case_title:string, status:string, parameter:number, archive_bytes:number|null, wait_reason:string|null, bypasses:number, attempts:number, result:Object|null}} Run
+ * @typedef {{capacity:number, occupied:number, free:number}} Repository
  * @typedef {{run_id:number, actor:string, note:string, created_at:number}} Review
  */
 

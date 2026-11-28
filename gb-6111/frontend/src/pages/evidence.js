@@ -4,7 +4,9 @@ import { empty, pageHeading, section } from "../components/common/panel.js";
 import { resultTable } from "../components/common/table.js";
 import { submit } from "../hooks/submit.js";
 import { el } from "../utils/dom.js";
-import { cell, download, time } from "../utils/format.js";
+import { cell, download, bytes, time } from "../utils/format.js";
+
+const BYTE_METRICS = new Set(["归档占用字节", "库房容量"]);
 
 function reviewForm(id, saved) {
   const form = el("form", {id: "review-form"},
@@ -51,7 +53,7 @@ export async function evidencePage(config, user, route) {
     el("section", {class: "feature evidence-summary"}, el("div", {}, el("h2", {}, "批次判定"), el("p", {}, run.result.summary)),
       el("details", {}, el("summary", {}, "证据摘要"), el("code", {}, run.digest))),
     el("dl", {class: "metrics"}, Object.entries(run.result.metrics).map(([label, value]) =>
-      el("div", {}, el("dt", {}, label), el("dd", {}, cell(value))))),
+      el("div", {}, el("dt", {}, label), el("dd", {}, BYTE_METRICS.has(label) ? bytes(value) : cell(value))))),
     section("业务结果明细", run.result.rows.length ? resultTable(run.result.rows) : empty("此批次无明细。")),
     section("复核签署", signing));
 }

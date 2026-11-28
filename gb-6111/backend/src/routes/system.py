@@ -4,6 +4,7 @@ from sqlalchemy import text
 from src.config.resources import cache, engine
 from src.controllers.access import identity
 from src.domain.scenario import CONFIG
+from src.services import queue
 from src.services.audit import history
 
 router = APIRouter(tags=["System"])
@@ -19,7 +20,20 @@ def health():
 
 @router.get("/workbench")
 def workbench():
-    return {**CONFIG, "engine": "PostgreSQL 16" if engine.dialect.name == "postgresql" else "MySQL 8.0"}
+    return {
+        **CONFIG,
+        "engine": "PostgreSQL 16" if engine.dialect.name == "postgresql" else "MySQL 8.0",
+        "repository_capacity": queue.CAPACITY,
+        "max_bypass": queue.MAX_BYPASS,
+    }
+
+
+@router.get("/repository", dependencies=[Depends(identity)])
+def repository():
+    """Current repository occupancy, reported in archive bytes."""
+    with engine.connect() as db:
+        used = queue.occupancy(db)
+    return {"capacity": queue.CAPACITY, "occupied": used, "free": max(queue.CAPACITY - used, 0)}
 
 
 @router.get("/audit", dependencies=[Depends(identity)])
